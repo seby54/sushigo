@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sushi Go! — Compteur de Points</title>
+<style>
+  :root {
+    --bg: #fff8ee;
+    --card-bg: #ffffff;
+    --text: #3a261d;
+    --muted: #7a6054;
+    --maki: #e64a3b;
+    --maki-light: #ffebe8;
+    --tempura: #9b6bc7;
+    --tempura-light: #f3eafb;
+    --sashimi: #47b06e;
+    --sashimi-light: #e6f8ed;
+    --ravioli: #3b9ad9;
+    --ravioli-light: #e7f4fc;
+    --nigiri: #f0b429;
+    --nigiri-light: #fff6dc;
+    --wasabi: #8bc34a;
+    --wasabi-light: #f1f9e4;
+    --pudding: #ec7fa9;
+    --pudding-light: #fdecf3;
+    --shadow: 0 6px 18px rgba(58, 38, 29, 0.08);
+    --radius: 20px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: 100px;
+  }
+
+  /* Bandeau de score permanent */
+  .sticky-scores {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: linear-gradient(135deg, #e64a3b, #d83b2d);
+    color: white;
+    padding: 10px 12px;
+    box-shadow: 0 4px 12px rgba(216, 59, 45, 0.25);
+  }
+  .sticky-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 800;
+    margin-bottom: 6px;
+    letter-spacing: 0.3px;
+  }
+  .score-pills {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .score-pills::-webkit-scrollbar { display: none; }
+  .score-pill {
+    flex: 0 0 auto;
+    background: rgba(255,255,255,0.2);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.15s;
+  }
+  .score-pill.active {
+    background: #fff;
+    color: #d83b2d;
+    border-color: #ffe082;
+    transform: scale(1.03);
+  }
+  .score-pill .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .score-pill .pts {
+    background: rgba(0,0,0,0.18);
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 12px;
+  }
+  .score-pill.active .pts {
+    background: #ffe082;
+    color: #5c3200;
+  }
+
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 14px;
+  }
+
+  .screen { display: none; animation: fadeIn 0.2s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* En-tête */
+  .hero {
+    text-align: center;
+    padding: 12px 10px 18px;
+  }
+  .hero h1 {
+    margin: 8px 0 4px;
+    font-size: 26px;
+    color: #d83b2d;
+  }
+  .hero p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  /* Navigation manches */
+  .nav-tabs {
+    display: flex;
+    gap: 6px;
+    background: #efe3d2;
+    padding: 5px;
+    border-radius: 16px;
+    margin-bottom: 14px;
+    overflow-x: auto;
+  }
+  .nav-tab {
+    flex: 1;
+    min-width: 70px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-weight: 700;
+    font-size: 13px;
+    padding: 9px 6px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .nav-tab.active {
+    background: #fff;
+    color: #d83b2d;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+
+  /* Carte Joueurs Setup */
+  .setup-card {
+    background: #fff;
+    border-radius: var(--radius);
+    padding: 18px;
+    box-shadow: var(--shadow);
+  }
+  .player-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .player-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    color: #fff;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .player-row input {
+    flex: 1;
+    padding: 12px 14px;
+    border: 2px solid #ecdcc8;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    background: #fffcf8;
+  }
+  .player-row input:focus { outline: none; border-color: #e64a3b; }
+  .btn-remove {
+    width: 38px;
+    height: 38px;
+    border: none;
+    border-radius: 12px;
+    background: #f5ebe0;
+    color: #7a6054;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .toggle-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--pudding-light);
+    border: 2px solid #f7c6d9;
+    padding: 12px 14px;
+    border-radius: 14px;
+    margin: 14px 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #7a284b;
+    cursor: pointer;
+  }
+  .toggle-box input { width: 20px; height: 20px; accent-color: #ec7fa9; }
+
+  /* Boutons */
+  .btn {
+    width: 100%;
+    border: none;
+    border-radius: 16px;
+    padding: 14px 18px;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.1s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: #e64a3b; color: #fff; box-shadow: 0 5px 0 #b83226; }
+  .btn-green { background: #47b06e; color: #fff; box-shadow: 0 5px 0 #318650; }
+  .btn-secondary { background: #f3e6d6; color: var(--text); }
+  .btn-small { padding: 10px 14px; font-size: 14px; width: auto; }
+
+  /* Tour du joueur */
+  .turn-banner {
+    background: #fff;
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    border-left: 8px solid #e64a3b;
+  }
+  .turn-info h2 { margin: 0; font-size: 20px; }
+  .turn-info span { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .round-score-badge {
+    background: #fff6dc;
+    border: 2px solid #f0b429;
+    color: #8a5d00;
+    padding: 8px 14px;
+    border-radius: 14px;
+    font-weight: 900;
+    font-size: 18px;
+    text-align: center;
+  }
+  .round-score-badge small { display: block; font-size: 10px; text-transform: uppercase; }
+
+  /* Sections & Grille de cartes */
+  .section-label {
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    margin: 14px 4px 8px;
+  }
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  @media (min-width: 520px) {
+    .cards-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  }
+  .sushi-card {
+    border-radius: 18px;
+    padding: 12px 10px;
+    text-align: center;
+    border: 3px solid transparent;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.1s, border-color 0.15s;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 152px;
+  }
+  .sushi-card:active { transform: scale(0.97); }
+  .sushi-card.has-count {
+    border-color: rgba(0,0,0,0.28);
+    box-shadow: 0 8px 18px rgba(0,0,0,0.12);
+  }
+  .sushi-card svg {
+    width: 66px;
+    height: 52px;
+    margin-bottom: 4px;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.08));
+  }
+  .card-title {
+    font-weight: 800;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .card-pts {
+    font-size: 12px;
+    font-weight: 800;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.75);
+    margin: 4px 0 6px;
+  }
+
+  /* Couleurs officielles des cartes */
+  .bg-maki { background: var(--maki-light); color: #8c1f16; border-color: #f4b7b1; }
+  .bg-tempura { background: var(--tempura-light); color: #4d2672; border-color: #d7bde9; }
+  .bg-sashimi { background: var(--sashimi-light); color: #195e33; border-color: #a9e0be; }
+  .bg-ravioli { background: var(--ravioli-light); color: #164e78; border-color: #a9d5f4; }
+  .bg-nigiri { background: var(--nigiri-light); color: #704e00; border-color: #f6dc93; }
+  .bg-wasabi { background: var(--wasabi-light); color: #3d6312; border-color: #c5e396; }
+  .bg-pudding { background: var(--pudding-light); color: #7e2148; border-color: #f5b9d1; }
+
+  /* Compteur intégré +/- */
+  .tap-hint {
+    font-size: 12px;
+    font-weight: 800;
+    opacity: 0.7;
+    padding: 6px 12px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 999px;
+    margin-top: 4px;
+  }
+  .counter-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 4px;
+  }
+  .c-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    border: none;
+    font-size: 20px;
+    font-weight: 900;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.18);
+  }
+  .c-btn.minus { background: #fff; color: var(--text); }
+  .c-btn.plus { background: var(--text); color: #fff; }
+  .c-val {
+    min-width: 28px;
+    font-size: 19px;
+    font-weight: 900;
+    text-align: center;
+  }
+
+  /* Navigation bas de tour */
+  .turn-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .reset-link {
+    display: block;
+    margin: 14px auto 0;
+    background: none;
+    border: none;
+    color: #b83226;
+    font-weight: 700;
+    font-size: 13px;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  /* Podium */
+  .podium-card {
+    background: #fff;
+    border-radius: var(--radius);
+    padding: 18px;
+    box-shadow: var(--shadow);
+    text-align: center;
+  }
+  .podium-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-radius: 16px;
+    margin-bottom: 10px;
+    background: #fff8ee;
+    border: 2px solid #efe3d2;
+    text-align: left;
+  }
+  .podium-row.rank-1 { background: #fff6dc; border-color: #f0b429; }
+  .podium-row.rank-2 { background: #f2f5f7; border-color: #b8c4cc; }
+  .podium-row.rank-3 { background: #fdf0e6; border-color: #d6986b; }
+  .podium-left { display: flex; align-items: center; gap: 12px; }
+  .medal { font-size: 28px; }
+  .podium-name { font-weight: 800; font-size: 18px; }
+  .podium-sub { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .podium-score { font-size: 22px; font-weight: 900; color: #d83b2d; }
+
+  #confetti-canvas {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 999;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<div class="sticky-scores" id="stickyBanner" style="display:none;">
+  <div class="sticky-title">
+    <span>🍣 SCORES EN DIRECT</span>
+    <span id="stickyRoundLabel">Manche 1 / 3</span>
+  </div>
+  <div class="score-pills" id="scorePills"></div>
+</div>
+
+<div class="container">
+  <!-- Écran Joueurs -->
+  <div class="screen active" id="screen-setup">
+    <div class="hero">
+      <div style="font-size:46px;">🍣</div>
+      <h1>Sushi Go!</h1>
+      <p>Compteur de points • Édition Enfants & Tour par Tour</p>
+    </div>
+
+    <div class="setup-card">
+      <h2 style="margin:0 0 12px; font-size:18px; text-align:center;">Qui joue aujourd'hui ?</h2>
+      <div id="playersList"></div>
+      <button class="btn btn-green" onclick="addPlayer()" style="margin-top:6px;">+ Ajouter un joueur</button>
+
+      <label class="toggle-box">
+        <input type="checkbox" id="twoPlayerNoPenalty" onchange="saveState()">
+        <span>Mode 2 joueurs : pas de malus Pudding (−6 pts)</span>
+      </label>
+
+      <button class="btn btn-primary" onclick="startGame()">🥢 Commencer la partie</button>
+    </div>
+  </div>
+
+  <!-- Écran Manche -->
+  <div class="screen" id="screen-play">
+    <div class="nav-tabs" id="navTabs"></div>
+
+    <div class="turn-banner" id="turnBanner">
+      <div class="turn-info">
+        <span id="turnLabel">C'est au tour de</span>
+        <h2 id="activePlayerName">Léo</h2>
+      </div>
+      <div class="round-score-badge">
+        <small>Manche</small>
+        <span id="activeRoundScore">0 pts</span>
+      </div>
+    </div>
+
+    <div id="cardsContainer"></div>
+
+    <div class="turn-actions">
+      <button class="btn btn-secondary" onclick="prevTurn()">⬅️ Précédent</button>
+      <button class="btn btn-primary" id="nextTurnBtn" onclick="nextTurn()">Joueur suivant ➡️</button>
+    </div>
+    <button class="reset-link" onclick="resetCurrentPlayerRound()">Effacer mes cartes de cette manche</button>
+  </div>
+
+  <!-- Écran Podium -->
+  <div class="screen" id="screen-podium">
+    <div class="nav-tabs" id="navTabsPodium"></div>
+    <div class="podium-card">
+      <div style="font-size:48px;">🏆</div>
+      <h1 style="margin:4px 0 6px; color:#d83b2d;">Podium Final</h1>
+      <p style="margin:0 0 16px; color:var(--muted); font-size:14px;">Avec calcul automatique des Desserts (Puddings 🍮)</p>
+      <div id="podiumList"></div>
+      <div style="display:flex; gap:10px; margin-top:16px;">
+        <button class="btn btn-secondary" onclick="goToSetup()">👥 Joueurs</button>
+        <button class="btn btn-primary" onclick="newGame()">🔄 Nouvelle partie</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const COLORS = ['#e64a3b', '#3b9ad9', '#47b06e', '#9b6bc7', '#f0b429'];
+  const DEFAULT_PLAYERS = ['Léo', 'Mia'];
+  const RAVIOLI_SCORES = [0, 1, 3, 6, 10, 15];
+
+  const SVGS = {
+    makiGold: `<svg viewBox="0 0 80 60"><circle cx="40" cy="30" r="22" fill="#2b2b2b"/><circle cx="40" cy="30" r="16" fill="#fff"/><circle cx="40" cy="30" r="8" fill="#ff6b6b"/><circle cx="34" cy="26" r="3" fill="#4ecdc4"/><circle cx="46" cy="34" r="2.5" fill="#ffd166"/><text x="64" y="20" font-size="18">🥇</text></svg>`,
+    makiSilver: `<svg viewBox="0 0 80 60"><circle cx="40" cy="30" r="22" fill="#2b2b2b"/><circle cx="40" cy="30" r="16" fill="#fff"/><circle cx="40" cy="30" r="8" fill="#ff6b6b"/><circle cx="34" cy="26" r="3" fill="#4ecdc4"/><text x="64" y="20" font-size="18">🥈</text></svg>`,
+    makiBronze: `<svg viewBox="0 0 80 60"><circle cx="40" cy="30" r="22" fill="#2b2b2b"/><circle cx="40" cy="30" r="16" fill="#fff"/><circle cx="40" cy="30" r="8" fill="#ff6b6b"/><text x="64" y="20" font-size="18">🥉</text></svg>`,
+    tempura: `<svg viewBox="0 0 80 60"><path d="M18 42 Q26 16 42 22 Q48 26 42 40 Z" fill="#f7b731" stroke="#b37400" stroke-width="2"/><path d="M40 42 Q48 16 64 22 Q70 26 64 40 Z" fill="#f7b731" stroke="#b37400" stroke-width="2"/><circle cx="20" cy="44" r="4" fill="#eb3b5a"/><circle cx="42" cy="44" r="4" fill="#eb3b5a"/></svg>`,
+    sashimi: `<svg viewBox="0 0 80 60"><ellipse cx="26" cy="34" rx="14" ry="18" fill="#ff7f50"/><ellipse cx="40" cy="30" rx="14" ry="18" fill="#ff6348"/><ellipse cx="54" cy="34" rx="14" ry="18" fill="#ff7f50"/><path d="M22 24 L30 42 M36 20 L44 38 M50 24 L58 42" stroke="#ffe5dc" stroke-width="2.5"/></svg>`,
+    ravioli: `<svg viewBox="0 0 80 60"><path d="M14 40 Q40 8 66 40 Q40 48 14 40 Z" fill="#fff3d6" stroke="#d4b073" stroke-width="2.5"/><path d="M26 24 Q30 18 34 24 Q40 16 46 24 Q50 18 54 24" fill="none" stroke="#d4b073" stroke-width="2"/><circle cx="33" cy="34" r="2" fill="#3a261d"/><circle cx="47" cy="34" r="2" fill="#3a261d"/><path d="M37 37 Q40 40 43 37" fill="none" stroke="#3a261d" stroke-width="2"/></svg>`,
+    omelette: `<svg viewBox="0 0 80 60"><rect x="18" y="28" width="44" height="18" rx="8" fill="#fff"/><rect x="16" y="18" width="48" height="16" rx="7" fill="#ffd93d" stroke="#d9a400" stroke-width="2"/><rect x="36" y="17" width="8" height="29" fill="#2b2b2b"/></svg>`,
+    saumon: `<svg viewBox="0 0 80 60"><rect x="18" y="28" width="44" height="18" rx="8" fill="#fff"/><rect x="16" y="18" width="48" height="16" rx="7" fill="#ff7f50"/><path d="M26 18 L34 34 M42 18 L50 34" stroke="#ffe0d6" stroke-width="3"/></svg>`,
+    calamar: `<svg viewBox="0 0 80 60"><rect x="18" y="28" width="44" height="18" rx="8" fill="#fff"/><rect x="16" y="18" width="48" height="16" rx="7" fill="#f5f5fa" stroke="#c8c8dc" stroke-width="2"/><path d="M24 26 Q40 20 56 26" fill="none" stroke="#d0d0e4" stroke-width="2"/></svg>`,
+    wOmelette: `<svg viewBox="0 0 80 60"><circle cx="24" cy="36" r="14" fill="#8bc34a"/><rect x="30" y="28" width="38" height="18" rx="7" fill="#fff"/><rect x="28" y="18" width="42" height="15" rx="6" fill="#ffd93d" stroke="#d9a400" stroke-width="2"/><rect x="46" y="17" width="6" height="29" fill="#2b2b2b"/></svg>`,
+    wSaumon: `<svg viewBox="0 0 80 60"><circle cx="24" cy="36" r="14" fill="#8bc34a"/><rect x="30" y="28" width="38" height="18" rx="7" fill="#fff"/><rect x="28" y="18" width="42" height="15" rx="6" fill="#ff7f50"/><path d="M36 18 L44 33 M50 18 L58 33" stroke="#ffe0d6" stroke-width="2.5"/></svg>`,
+    wCalamar: `<svg viewBox="0 0 80 60"><circle cx="24" cy="36" r="14" fill="#8bc34a"/><rect x="30" y="28" width="38" height="18" rx="7" fill="#fff"/><rect x="28" y="18" width="42" height="15" rx="6" fill="#f5f5fa" stroke="#c8c8dc" stroke-width="2"/></svg>`,
+    pudding: `<svg viewBox="0 0 80 60"><path d="M20 46 L26 22 Q40 16 54 22 L60 46 Z" fill="#ffd166" stroke="#c9972c" stroke-width="2"/><path d="M25 26 Q40 16 55 26 L53 32 Q40 28 27 32 Z" fill="#6f3c1e"/><circle cx="40" cy="14" r="5" fill="#e64a3b"/></svg>`
+  };
+
+  const CARD_GROUPS = [
+    {
+      label: "Makis (médailles de la manche)",
+      cls: "cols-3",
+      items: [
+        { id: "makiGold", name: "Maki Or", ptsText: "+6 pts", pts: 6, bg: "bg-maki" },
+        { id: "makiSilver", name: "Maki Argent", ptsText: "+3 pts", pts: 3, bg: "bg-maki" },
+        { id: "makiBronze", name: "Maki Bronze", ptsText: "+1 pt", pts: 1, bg: "bg-maki" }
+      ]
+    },
+    {
+      label: "Duos, Trios & Raviolis",
+      cls: "cols-3",
+      items: [
+        { id: "tempura", name: "Duo de Tempura", ptsText: "+5 pts / duo", pts: 5, bg: "bg-tempura" },
+        { id: "sashimi", name: "Trio de Sashimi", ptsText: "+10 pts / trio", pts: 10, bg: "bg-sashimi" },
+        { id: "ravioli", name: "Ravioli", ptsText: "1 / 3 / 6 / 10 / 15", pts: 0, bg: "bg-ravioli", isRavioli: true }
+      ]
+    },
+    {
+      label: "Sushis (Nigiris)",
+      cls: "cols-3",
+      items: [
+        { id: "omelette", name: "Omelette", ptsText: "+1 pt", pts: 1, bg: "bg-nigiri" },
+        { id: "saumon", name: "Saumon", ptsText: "+2 pts", pts: 2, bg: "bg-nigiri" },
+        { id: "calamar", name: "Calamar", ptsText: "+3 pts", pts: 3, bg: "bg-nigiri" }
+      ]
+    },
+    {
+      label: "Wasabi + Sushi (×3)",
+      cls: "cols-3",
+      items: [
+        { id: "wOmelette", name: "Wasabi + Omelette", ptsText: "+3 pts", pts: 3, bg: "bg-wasabi" },
+        { id: "wSaumon", name: "Wasabi + Saumon", ptsText: "+6 pts", pts: 6, bg: "bg-wasabi" },
+        { id: "wCalamar", name: "Wasabi + Calamar", ptsText: "+9 pts", pts: 9, bg: "bg-wasabi" }
+      ]
+    },
+    {
+      label: "Dessert (cumulé sur 3 manches)",
+      cls: "",
+      items: [
+        { id: "pudding", name: "Pudding", ptsText: "Total fin (+6 / −6)", pts: 0, bg: "bg-pudding" }
+      ]
+    }
+  ];
+
+  function emptyCards() {
+    return {
+      makiGold:0, makiSilver:0, makiBronze:0,
+      tempura:0, sashimi:0, ravioli:0,
+      omelette:0, saumon:0, calamar:0,
+      wOmelette:0, wSaumon:0, wCalamar:0,
+      pudding:0
+    };
+  }
+
+  let state = {
+    players: DEFAULT_PLAYERS.map((name, i) => ({ name, color: COLORS[i] })),
+    rounds: [DEFAULT_PLAYERS.map(emptyCards), DEFAULT_PLAYERS.map(emptyCards), DEFAULT_PLAYERS.map(emptyCards)],
+    currentRound: 0,
+    currentPlayer: 0,
+    twoPlayerNoPenalty: true,
+    screen: 'setup'
+  };
+
+  function loadState() {
+    try {
+      const saved = localStorage.getItem('sushi_go_enfants_v3');
+      if (saved) state = JSON.parse(saved);
+    } catch (e) {}
+  }
+
+  function saveState() {
+    try {
+      state.twoPlayerNoPenalty = document.getElementById('twoPlayerNoPenalty').checked;
+      localStorage.setItem('sushi_go_enfants_v3', JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function calcRoundPoints(cards) {
+    let pts = 0;
+    pts += cards.makiGold * 6 + cards.makiSilver * 3 + cards.makiBronze * 1;
+    pts += cards.tempura * 5 + cards.sashimi * 10;
+    pts += RAVIOLI_SCORES[Math.min(cards.ravioli, 5)];
+    pts += cards.omelette * 1 + cards.saumon * 2 + cards.calamar * 3;
+    pts += cards.wOmelette * 3 + cards.wSaumon * 6 + cards.wCalamar * 9;
+    return pts;
+  }
+
+  function calcPuddingCounts() {
+    return state.players.map((_, pi) =>
+      state.rounds[0][pi].pudding + state.rounds[1][pi].pudding + state.rounds[2][pi].pudding
+    );
+  }
+
+  function calcPuddingBonuses() {
+    const counts = calcPuddingCounts();
+    const n = state.players.length;
+    const bonuses = new Array(n).fill(0);
+    const maxP = Math.max(...counts);
+    const minP = Math.min(...counts);
+    if (maxP === minP) return bonuses;
+
+    const maxWinners = counts.filter(c => c === maxP).length;
+    const minLosers = counts.filter(c => c === minP).length;
+
+    counts.forEach((c, i) => {
+      if (c === maxP) bonuses[i] += Math.floor(6 / maxWinners);
+      if (!(n === 2 && state.twoPlayerNoPenalty) && c === minP) {
+        bonuses[i] -= Math.floor(6 / minLosers);
+      }
+    });
+    return bonuses;
+  }
+
+  function calcTotalPoints(pi, includePudding = false) {
+    let total = 0;
+    for (let r = 0; r < 3; r++) total += calcRoundPoints(state.rounds[r][pi]);
+    if (includePudding) total += calcPuddingBonuses()[pi];
+    return total;
+  }
+
+  function renderPlayersSetup() {
+    const list = document.getElementById('playersList');
+    list.innerHTML = '';
+    state.players.forEach((p, i) => {
+      const row = document.createElement('div');
+      row.className = 'player-row';
+      row.innerHTML = `
+        <div class="player-badge" style="background:${p.color}">${i + 1}</div>
+        <input type="text" value="${p.name}" maxlength="16" oninput="updateName(${i}, this.value)">
+        ${state.players.length > 2 ? `<button class="btn-remove" onclick="removePlayer(${i})">×</button>` : ''}
+      `;
+      list.appendChild(row);
+    });
+    document.getElementById('twoPlayerNoPenalty').checked = state.twoPlayerNoPenalty;
+  }
+
+  function updateName(i, val) {
+    state.players[i].name = val || `Joueur ${i+1}`;
+    saveState();
+  }
+
+  function addPlayer() {
+    if (state.players.length >= 5) return;
+    const i = state.players.length;
+    state.players.push({ name: `Joueur ${i+1}`, color: COLORS[i % COLORS.length] });
+    for (let r = 0; r < 3; r++) state.rounds[r].push(emptyCards());
+    saveState();
+    renderPlayersSetup();
+  }
+
+  function removePlayer(i) {
+    if (state.players.length <= 2) return;
+    state.players.splice(i, 1);
+    for (let r = 0; r < 3; r++) state.rounds[r].splice(i, 1);
+    if (state.currentPlayer >= state.players.length) state.currentPlayer = 0;
+    saveState();
+    renderPlayersSetup();
+  }
+
+  function showScreen(name) {
+    state.screen = name;
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(`screen-${name}`).classList.add('active');
+    document.getElementById('stickyBanner').style.display = (name === 'play' || name === 'podium') ? 'block' : 'none';
+    saveState();
+    renderStickyBanner();
+  }
+
+  function startGame() {
+    state.currentRound = 0;
+    state.currentPlayer = 0;
+    showScreen('play');
+    renderPlayScreen();
+  }
+
+  function goToSetup() {
+    showScreen('setup');
+    renderPlayersSetup();
+  }
+
+  function newGame() {
+    if (!confirm("Commencer une nouvelle partie et remettre les scores à 0 ?")) return;
+    state.rounds = [state.players.map(emptyCards), state.players.map(emptyCards), state.players.map(emptyCards)];
+    state.currentRound = 0;
+    state.currentPlayer = 0;
+    showScreen('play');
+    renderPlayScreen();
+  }
+
+  function renderStickyBanner() {
+    const pills = document.getElementById('scorePills');
+    pills.innerHTML = '';
+    const includePudding = state.screen === 'podium';
+    document.getElementById('stickyRoundLabel').textContent = includePudding ? 'Final' : `Manche ${state.currentRound + 1} / 3`;
+    state.players.forEach((p, i) => {
+      const div = document.createElement('div');
+      div.className = 'score-pill' + (state.screen === 'play' && i === state.currentPlayer ? ' active' : '');
+      div.innerHTML = `<span class="dot" style="background:${p.color}"></span><span>${p.name}</span><span class="pts">${calcTotalPoints(i, includePudding)}</span>`;
+      div.onclick = () => {
+        if (state.screen === 'podium') showScreen('play');
+        state.currentPlayer = i;
+        renderPlayScreen();
+      };
+      pills.appendChild(div);
+    });
+  }
+
+  function renderNavTabs(targetId) {
+    const el = document.getElementById(targetId);
+    el.innerHTML = '';
+    ['Manche 1', 'Manche 2', 'Manche 3', '🏆 Podium'].forEach((label, idx) => {
+      const btn = document.createElement('button');
+      const isPodium = idx === 3;
+      const active = (isPodium && state.screen === 'podium') || (!isPodium && state.screen === 'play' && state.currentRound === idx);
+      btn.className = 'nav-tab' + (active ? ' active' : '');
+      btn.textContent = label;
+      btn.onclick = () => {
+        if (isPodium) {
+          showScreen('podium');
+          renderPodium();
+        } else {
+          state.currentRound = idx;
+          state.currentPlayer = 0;
+          showScreen('play');
+          renderPlayScreen();
+        }
+      };
+      el.appendChild(btn);
+    });
+  }
+
+  function renderPlayScreen() {
+    renderNavTabs('navTabs');
+    renderStickyBanner();
+
+    const p = state.players[state.currentPlayer];
+    const cards = state.rounds[state.currentRound][state.currentPlayer];
+    document.getElementById('turnBanner').style.borderLeftColor = p.color;
+    document.getElementById('activePlayerName').textContent = p.name;
+    document.getElementById('activeRoundScore').textContent = calcRoundPoints(cards) + ' pts';
+
+    const container = document.getElementById('cardsContainer');
+    container.innerHTML = '';
+
+    CARD_GROUPS.forEach(group => {
+      const label = document.createElement('div');
+      label.className = 'section-label';
+      label.textContent = group.label;
+      container.appendChild(label);
+
+      const grid = document.createElement('div');
+      grid.className = `cards-grid ${group.cls || ''}`;
+
+      group.items.forEach(item => {
+        const count = cards[item.id] || 0;
+        const card = document.createElement('div');
+        card.className = `sushi-card ${item.bg}` + (count > 0 ? ' has-count' : '');
+        const subText = item.isRavioli && count > 0 ? `+${RAVIOLI_SCORES[Math.min(count, 5)]} pts` : item.ptsText;
+
+        card.innerHTML = `
+          ${SVGS[item.id]}
+          <div class="card-title">${item.name}</div>
+          <div class="card-pts">${subText}</div>
+          ${count === 0
+            ? `<div class="tap-hint">Toucher +</div>`
+            : `<div class="counter-row" onclick="event.stopPropagation()">
+                 <button class="c-btn minus" onclick="changeCard('${item.id}', -1)">−</button>
+                 <span class="c-val">${count}</span>
+                 <button class="c-btn plus" onclick="changeCard('${item.id}', 1)">+</button>
+               </div>`
+          }
+        `;
+        card.onclick = () => changeCard(item.id, 1);
+        grid.appendChild(card);
+      });
+      container.appendChild(grid);
+    });
+
+    const isLastPlayer = state.currentPlayer === state.players.length - 1;
+    const isLastRound = state.currentRound === 2;
+    document.getElementById('nextTurnBtn').textContent = isLastPlayer
+      ? (isLastRound ? '🏆 Voir le Podium' : `Manche ${state.currentRound + 2} ➡️`)
+      : 'Joueur suivant ➡️';
+  }
+
+  function changeCard(id, delta) {
+    const cards = state.rounds[state.currentRound][state.currentPlayer];
+    cards[id] = Math.max(0, (cards[id] || 0) + delta);
+    saveState();
+    renderPlayScreen();
+  }
+
+  function resetCurrentPlayerRound() {
+    state.rounds[state.currentRound][state.currentPlayer] = emptyCards();
+    saveState();
+    renderPlayScreen();
+  }
+
+  function nextTurn() {
+    if (state.currentPlayer < state.players.length - 1) {
+      state.currentPlayer++;
+    } else if (state.currentRound < 2) {
+      state.currentRound++;
+      state.currentPlayer = 0;
+    } else {
+      showScreen('podium');
+      renderPodium();
+      launchConfetti();
+      return;
+    }
+    saveState();
+    renderPlayScreen();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function prevTurn() {
+    if (state.currentPlayer > 0) {
+      state.currentPlayer--;
+    } else if (state.currentRound > 0) {
+      state.currentRound--;
+      state.currentPlayer = state.players.length - 1;
+    }
+    saveState();
+    renderPlayScreen();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderPodium() {
+    renderNavTabs('navTabsPodium');
+    renderStickyBanner();
+    const pudCounts = calcPuddingCounts();
+    const pudBonuses = calcPuddingBonuses();
+    const ranking = state.players.map((p, i) => ({
+      ...p,
+      base: calcTotalPoints(i, false),
+      pudCount: pudCounts[i],
+      pudBonus: pudBonuses[i],
+      total: calcTotalPoints(i, true)
+    })).sort((a, b) => b.total - a.total);
+
+    const list = document.getElementById('podiumList');
+    list.innerHTML = '';
+    const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
+    ranking.forEach((p, idx) => {
+      const sign = p.pudBonus > 0 ? `+${p.pudBonus}` : `${p.pudBonus}`;
+      const row = document.createElement('div');
+      row.className = `podium-row rank-${idx + 1}`;
+      row.innerHTML = `
+        <div class="podium-left">
+          <div class="medal">${medals[idx]}</div>
+          <div>
+            <div class="podium-name">${p.name}</div>
+            <div class="podium-sub">Cartes : ${p.base} pts • 🍮 ${p.pudCount} (${sign} pts)</div>
+          </div>
+        </div>
+        <div class="podium-score">${p.total} pts</div>
+      `;
+      list.appendChild(row);
+    });
+  }
+
+  function launchConfetti() {
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const pieces = Array.from({ length: 80 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * -canvas.height,
+      r: 5 + Math.random() * 6,
+      d: 2 + Math.random() * 4,
+      color: COLORS[Math.floor(Math.random() * COLORS.length)]
+    }));
+    let frames = 0;
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      pieces.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.r, p.r * 0.6);
+        p.y += p.d;
+      });
+      if (++frames < 140) requestAnimationFrame(draw);
+      else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    draw();
+  }
+
+  loadState();
+  renderPlayersSetup();
+  if (state.screen === 'play') { showScreen('play'); renderPlayScreen(); }
+  else if (state.screen === 'podium') { showScreen('podium'); renderPodium(); }
+</script>
+</body>
+</html>
